@@ -509,6 +509,9 @@ the first next edit wins. The result is an object with an optional `suggestion`,
                     "title": "Completion Accepted",
                     "command": "github.copilot.didAcceptCompletionItem",
                     "arguments": ["some-id"]
+                },
+                "ghostTextLayout": {
+                    "segments": [{"text": "helpful suggestion", "skip": false}]
                 }
             }
         ],
@@ -522,7 +525,12 @@ the first next edit wins. The result is an object with an optional `suggestion`,
 - `presentation` is how to draw it: `ghostText`, `diff`, or `jump`. Draw by `presentation` and report by `kind`; the
   two can differ in future versions.
 - `items` holds the single winning item and its acceptance `command`.
-- Unified `ghostText` items carry `ghostTextLayout` (`segments` starting at the caret, where `skip: true` steps over text already on the caret line and `skip: false` inserts `\n`-delimited text, plus optional blank-line `indent`). Clients that support `ghostTextLayout` validate that skipped segments match the caret-line suffix and render them directly.
+- A `ghostText` item carries `ghostTextLayout`, how JetBrains draws it at the effective caret (after applying
+  `context.selectedCompletionInfo`, when present; otherwise the requested `position`). Its `segments` start at that
+  caret, in document order: a `skip` segment is text already on that line in the effective document, which the ghost
+  text steps over, and any other segment is text it adds, with `\n` line breaks. On a blank line, `indent` is the
+  indentation that replaces the whitespace before the caret on accept. A client that draws the layout should first check
+  that the `skip` segments match its effective document, and draw nothing if they don't.
 - A `jump` may carry `targetLine`: the line in the target document to preview, as a word-level diff.
 - A suggestion may carry `requestedLanguageId` and `targetLanguageId`: the CLS-detected languages of the
   document that originated the request and the `target` document receiving the suggestion.
@@ -538,6 +546,10 @@ in [Next Edit Suggestions](#next-edit-suggestions), passing `viewKind` (`"ghostT
 defaults to the suggestion's `presentation` when omitted). While `nesMimicGhostTextBehavior` is on (the default for
 unified models), an edit shown as `"ghostText"` is not re-offered as `diff` on later cursor moves, and a later `typing`
 request at the same spot can offer it as `ghostText` again unless it was rejected more than a second after it was shown.
+CLS does not implicitly reject a unified `edit` whose effective display (`viewKind` once reported, otherwise
+`presentation`) is `"ghostText"` on the next request, so clients must report non-accepted dismissals of such suggestions
+via `github.copilot.didIgnoreNextEditSuggestionItem` (implicit dismissal) or `notifyNextEditRejected` (explicit user
+rejection).
 In every case, call the item's `command` via
 `workspace/executeCommand` after the user accepts it (`github.copilot.didAcceptNextEditSuggestionItem` also accepts an
 optional positive cumulative `acceptedLength` second argument when a `ghostText`-presented `edit` is partially accepted:
