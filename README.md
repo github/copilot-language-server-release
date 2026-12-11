@@ -522,6 +522,7 @@ the first next edit wins. The result is an object with an optional `suggestion`,
 - `presentation` is how to draw it: `ghostText`, `diff`, or `jump`. Draw by `presentation` and report by `kind`; the
   two can differ in future versions.
 - `items` holds the single winning item and its acceptance `command`.
+- Unified `ghostText` items carry `ghostTextLayout` (`segments` starting at the caret, where `skip: true` steps over text already on the caret line and `skip: false` inserts `\n`-delimited text, plus optional blank-line `indent`). Clients that support `ghostTextLayout` validate that skipped segments match the caret-line suffix and render them directly.
 - A `jump` may carry `targetLine`: the line in the target document to preview, as a word-level diff.
 - A suggestion may carry `requestedLanguageId` and `targetLanguageId`: the CLS-detected languages of the
   document that originated the request and the `target` document receiving the suggestion.
@@ -533,10 +534,15 @@ Skip a suggestion whose `kind` or `presentation` you do not recognize, since new
 Report outcomes the way the method behind the `kind` does, passing the item that was shown or accepted. For a
 `completion`, send `textDocument/didShowCompletion` and `textDocument/didPartiallyAcceptCompletion` as described in
 [Inline Completions](#inline-completions). For an `edit` or a `jump`, send `textDocument/didShowInlineEdit` as described
-in [Next Edit Suggestions](#next-edit-suggestions). In every case, call the item's `command` via
+in [Next Edit Suggestions](#next-edit-suggestions), passing `viewKind` (`"ghostText"`, `"inlineDiff"`, or `"jumpPopup"`;
+defaults to the suggestion's `presentation` when omitted). While `nesMimicGhostTextBehavior` is on (the default for
+unified models), an edit shown as `"ghostText"` is not re-offered as `diff` on later cursor moves, and a later `typing`
+request at the same spot can offer it as `ghostText` again unless it was rejected more than a second after it was shown.
+In every case, call the item's `command` via
 `workspace/executeCommand` after the user accepts it (`github.copilot.didAcceptNextEditSuggestionItem` also accepts an
-optional positive cumulative `acceptedLength` second argument — counting characters of the inserted additive slice, excluding
-unchanged surrounding context — when a `ghostText`-presented `edit` is partially accepted). Next edits
+optional positive cumulative `acceptedLength` second argument when a `ghostText`-presented `edit` is partially accepted:
+how many of the characters the ghost text adds were accepted, in the order it draws them; text it skips over is already
+in the document and doesn't count). Next edits
 returned this way carry no `cacheTelemetryContext`: the server caches them itself.
 
 ## Panel Completions
