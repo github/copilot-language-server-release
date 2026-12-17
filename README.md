@@ -585,9 +585,7 @@ after accepting to trigger acceptance telemetry. Partial acceptance and shown ev
 `textDocument/inlineCompletion` supports cancel-previous strategy for cancellation: If you send new completions
 request, the previous request is cancelled. `textDocument/copilotSuggest` requests that ask for completions share this
 strategy with `textDocument/inlineCompletion`, and a superseded one fails with the same `ServerCancelled` error.
-This also applies while the proxy waits for NES after its completion call has finished, when a newer next-edit request
-on the same document supersedes an in-flight `textDocument/copilotSuggest` next-edit request, or when the requested
-document changes before `textDocument/copilotSuggest` finishes.
+This also applies while the proxy waits for NES after its completion call has finished.
 
 Additionally the LSP `$/cancelRequest` method is supported to cancel any request. It is strongly encouraged to eagerly
 cancel completion requests as soon as possible.
